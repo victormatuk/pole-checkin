@@ -44,6 +44,9 @@ nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
 .backup small{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
 .restore{margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--accent);background:var(--accent-soft);font-size:13.5px;display:flex;flex-direction:column;gap:8px}
 .restore .row2{display:flex;flex-wrap:wrap;gap:8px}
+.restore.news{border-color:var(--gold);background:var(--gold-soft)}
+.new{display:inline-block;font:700 10px var(--body);letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;margin-left:6px;border-radius:99px;background:var(--gold);color:#241806;vertical-align:middle}
+nav .cnt{display:inline-block;min-width:17px;margin-left:5px;padding:0 5px;border-radius:99px;background:var(--gold);color:#241806;font:700 11px/17px var(--body);text-align:center}
 nav button{flex:none;font:600 13px var(--body);padding:7px 12px;border-radius:99px;border:0;background:transparent;color:var(--muted);cursor:pointer}
 nav button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
 button{font-family:inherit}
@@ -185,6 +188,7 @@ p.lead{color:var(--muted);margin:0 0 14px;max-width:62ch}
       <small id="lastBackup"></small>
     </div>
     <div class="restore" id="restorePanel" hidden></div>
+    <div class="restore news" id="newsPanel" role="status" hidden></div>
     <div class="note" id="note" hidden></div>
   </header>
   <main id="main"></main>
@@ -214,10 +218,10 @@ const MULT = [1, 1.2, 1.3, 1.5, 2];           // bases, básico, multinível, in
 const LVNAME = ["Bases","Básico","Multinível","Intermediário","Avançado"];
 const typeOf = it => it.k==="p" ? "p" : it.k[0]==="d" ? "d" : it.k[0]==="r" ? "r" : "c";
 const itemXP = it => Math.round(XPBASE[typeOf(it)] * MULT[it.lv ?? 2]);
-const TITLES = [[1,"Novata da Barra"],[10,"Girinha"],[20,"Invertida"],[30,"Cremosa"],[40,"Piranha Acrobática"],[50,"Lenda do Pin Up"]];
+const TITLES = [[1,"Novata da Barra"],[10,"Girinha"],[20,"Invertida"],[30,"Cremosa"],[40,"Piranha Acrobática"],[50,"Lenda do Pin Up"],[60,"Musa do Pole"],[70,"Diva Suprema"],[80,"Rainha do Pin Up"],[90,"Imortal da Barra"],[100,"Deusa do Pole"]];
 const titleFor = l => TITLES.filter(t=>l>=t[0]).pop()[1];
 let CURVE_T = 100000;
-const cum = n => Math.round(CURVE_T * Math.pow((n-1)/59, 1.25));
+const cum = n => 100*(n-1) + 10*(n-1)*(n-2); // nível 2 já na 1ª aula; cada nível pede +20 XP a mais (100, 120, 140…)
 function levelFor(xp){ let n=1; while(cum(n+1)<=xp) n++; return n; }
 const poseFor = l => l<15?0 : l<30?1 : l<45?2 : 3;
 
@@ -240,6 +244,20 @@ const missionFor = w => MISSIONS[((w*2654435761)>>>0) % MISSIONS.length];
 /* ================= medals ================= */
 const MEDALS = [
   ["primeira","🌱","Primeiro check-in","Marque sua primeira aula",50,S=>S.n>=1],
+  ["a5","🌷","5 aulas","Marque 5 aulas",50,S=>S.n>=5],
+  ["a10","💐","10 aulas","Marque 10 aulas",75,S=>S.n>=10],
+  ["a25","🌺","25 aulas","Marque 25 aulas",100,S=>S.n>=25],
+  ["dan1","🎶","Primeira dança","Faça sua primeira aula de dança",50,S=>S.type.d>=1],
+  ["yoga1","🧘","Primeira yoga","Faça sua primeira aula de yoga",50,S=>(S.tags.yoga||0)>=1],
+  ["flex1","🦋","Primeiro flex","Faça sua primeira aula de flex",50,S=>(S.tags.flex||0)>=1],
+  ["cond1","💪","Primeiro condicionamento","Faça seu primeiro condicionamento",50,S=>(S.tags.cond||0)>=1],
+  ["rap1","⏩","Primeira Rapidinha","Assista sua primeira Rapidinha",30,S=>S.type.r>=1],
+  ["diario1","📝","Querido diário","Avalie sua primeira aula",30,S=>S.ratings>=1],
+  ["sem1","📌","Semana fechada","Complete uma semana inteira da agenda",100,S=>S.weeksDone>=1],
+  ["sem4","📆","Constância","Complete 4 semanas inteiras da agenda",200,S=>S.weeksDone>=4],
+  ["h3","🕐","3 horas","Treine 3 horas",50,S=>S.hours>=3],
+  ["s2","🌡️","Esquentando","2 semanas ativas seguidas (3+ aulas)",100,S=>S.maxStreak>=2],
+  ["m3","🎯","Missionária","Cumpra 3 missões",100,S=>S.missions>=3],
   ["pi3","🙃","Primeira inversão","Faça a aula PI3 – Primeira Inversão",150,S=>S.tags.pi3>0],
   ["f1","🥉","Bases concluídas","Termine a Fase 1",300,S=>S.phaseDone[0]],
   ["f2","🥈","Básico concluído","Termine a Fase 2",500,S=>S.phaseDone[1]],
@@ -256,23 +274,25 @@ const MEDALS = [
   ["a50","⭐","50 aulas","Marque 50 aulas",150,S=>S.n>=50],
   ["a100","🌟","100 aulas","Marque 100 aulas",300,S=>S.n>=100],
   ["a300","💫","300 aulas","Marque 300 aulas",600,S=>S.n>=300],
+  ["a500","🌠","500 aulas","Marque 500 aulas",1000,S=>S.n>=500],
   ["zerou","👑","Zerou a Sessão","Faça todas as aulas e Rapidinhas da agenda",2000,S=>S.urls>=TOTAL_URLS],
-  ["rap20","⚡","Rapidinha","Assista 20 Rapidinhas",150,S=>S.type.r>=20],
+  ["rap20","⚡","Rapidinha","Assista 10 Rapidinhas",150,S=>S.type.r>=10],
   ["rapall","💨","Todas as Rapidinhas","Assista todas as Rapidinhas",500,S=>S.type.r>=RAP_TOTAL],
   ["h10","⏱️","10 horas","Treine 10 horas",100,S=>S.hours>=10],
   ["h50","⌛","50 horas","Treine 50 horas",250,S=>S.hours>=50],
   ["h100","🕰️","100 horas","Treine 100 horas",500,S=>S.hours>=100],
   ["h200","🗓️","200 horas","Treine 200 horas",1000,S=>S.hours>=200],
+  ["h500","🏛️","500 horas","Treine 500 horas",2000,S=>S.hours>=500],
   ["s4","🔥","Pegando fogo","4 semanas ativas seguidas (3+ aulas)",200,S=>S.maxStreak>=4],
-  ["s12","☄️","Imparável","12 semanas ativas seguidas",500,S=>S.maxStreak>=12],
-  ["s26","🌋","Meio ano on fire","26 semanas ativas seguidas",1000,S=>S.maxStreak>=26],
+  ["s12","☄️","Imparável","8 semanas ativas seguidas",500,S=>S.maxStreak>=8],
+  ["s26","🌋","On fire","16 semanas ativas seguidas",1000,S=>S.maxStreak>=16],
   ["m1","🎯","Primeira missão","Cumpra uma missão da semana",50,S=>S.missions>=1],
-  ["m10","🏹","Caçadora de missões","Cumpra 10 missões",300,S=>S.missions>=10],
-  ["m25","🎖️","Lenda das missões","Cumpra 25 missões",700,S=>S.missions>=25],
+  ["m10","🏹","Caçadora de missões","Cumpra 8 missões",300,S=>S.missions>=8],
+  ["m25","🎖️","Lenda das missões","Cumpra 20 missões",700,S=>S.missions>=20],
   ["estilos","💃","Dançarina completa","Faça uma aula de cada estilo de dança",400,S=>DANCE_STY.every(s=>S.tags[s]>0)],
-  ["heels10","👢","Saltinho","Faça 10 aulas com salto",150,S=>(S.tags["on-heels"]||0)>=10],
-  ["gira10","🌀","Tontinha","Faça 10 aulas de giratória",150,S=>(S.tags.giratoria||0)>=10],
-  ["diario10","📓","Diarista","Avalie 10 aulas no diário",100,S=>S.ratings>=10],
+  ["heels10","👢","Saltinho","Faça 5 aulas com salto",150,S=>(S.tags["on-heels"]||0)>=5],
+  ["gira10","🌀","Tontinha","Faça 3 aulas de giratória",150,S=>(S.tags.giratoria||0)>=3],
+  ["diario10","📓","Diarista","Avalie 5 aulas no diário",100,S=>S.ratings>=5],
   ["sem10","📅","Disciplina","Complete 10 semanas inteiras da agenda",300,S=>S.weeksDone>=10],
 ].map(([id,em,name,desc,xp,test])=>({id,em,name,desc,xp,test}));
 const DANCE_STY = ["floorwork","chair","stiletto","jazz-funk","funk","contemporanea","aereos","danca"];
@@ -285,74 +305,74 @@ const ITEMS = [
   // roupa: [id, nome, como ganhar, teste, desenho]
   ["roupa","basico","Top e short pretos","Inicial",()=>true,{st:"top",a:"#2b2430",b:"#2b2430"}],
   ["roupa","rosinha","Conjunto rosinha","Primeira aula de pole",K("p",1),{st:"top",a:"#ff8fb3",b:"#ff8fb3"}],
-  ["roupa","vinho","Body vinho","10 aulas de pole",K("p",10),{st:"body",a:"#8c1d45"}],
-  ["roupa","treino","Conjunto de treino","10 condicionamentos",T("cond",10),{st:"top",a:"#3a7bd5",b:"#1f2f4f"}],
-  ["roupa","lilas","Conjunto lilás de flex","10 aulas de flex",T("flex",10),{st:"top",a:"#b48ae6",b:"#7d5bb5"}],
-  ["roupa","yoga","Macaquinho de yoga","10 aulas de yoga",T("yoga",10),{st:"body",a:"#7fbf9e"}],
-  ["roupa","neon","Conjunto neon","25 aulas de pole",K("p",25),{st:"top",a:"#c6ff3d",b:"#ff3db8"}],
-  ["roupa","couro","Conjunto exotic de couro","5 aulas Exotic",T("exotic",5),{st:"top",a:"#111",b:"#111",shine:1}],
-  ["roupa","cremoso","Body cremoso","50 aulas de pole",K("p",50),{st:"body",a:"#f2d1b3"}],
-  ["roupa","seda","Kimono de seda","3 aulas de contemporânea",T("contemporanea",3),{st:"body",a:"#e9e2f5",robe:"#c9b8ea"}],
-  ["roupa","diaba","Body de diabinha","5 aulas Piranha Sofrida",T("piranha-sofrida",5),{st:"body",a:"#d6202f",horns:1}],
-  ["roupa","glitter","Macacão de brilho","100 aulas de pole",K("p",100),{st:"macacao",a:"#c7c9ff",sparkle:1}],
-  ["roupa","strass","Body de strass","Termine a Fase 3",S=>S.phaseDone[2],{st:"body",a:"#9fe3ff",sparkle:1}],
+  ["roupa","vinho","Body vinho","5 aulas de pole",K("p",5),{st:"body",a:"#8c1d45"}],
+  ["roupa","treino","Conjunto de treino","3 condicionamentos",T("cond",3),{st:"top",a:"#3a7bd5",b:"#1f2f4f"}],
+  ["roupa","lilas","Conjunto lilás de flex","5 aulas de flex",T("flex",5),{st:"top",a:"#b48ae6",b:"#7d5bb5"}],
+  ["roupa","yoga","Macaquinho de yoga","3 aulas de yoga",T("yoga",3),{st:"body",a:"#7fbf9e"}],
+  ["roupa","neon","Conjunto neon","15 aulas de pole",K("p",15),{st:"top",a:"#c6ff3d",b:"#ff3db8"}],
+  ["roupa","couro","Conjunto exotic de couro","5 aulas Exotic ou Cremosa",S=>(S.tags.exotic||0)+(S.tags.cremosa||0)>=5,{st:"top",a:"#111",b:"#111",shine:1}],
+  ["roupa","cremoso","Body cremoso","30 aulas de pole",K("p",30),{st:"body",a:"#f2d1b3"}],
+  ["roupa","seda","Kimono de seda","8 aulas de dança",K("d",8),{st:"body",a:"#e9e2f5",robe:"#c9b8ea"}],
+  ["roupa","diaba","Body de diabinha","3 aulas Piranha Sofrida",T("piranha-sofrida",3),{st:"body",a:"#d6202f",horns:1}],
+  ["roupa","glitter","Macacão de brilho","60 aulas de pole",K("p",60),{st:"macacao",a:"#c7c9ff",sparkle:1}],
+  ["roupa","strass","Body de strass","Termine a Fase 2",S=>S.phaseDone[1],{st:"body",a:"#9fe3ff",sparkle:1}],
   ["roupa","ouro","Body dourado de campeã","Termine a Fase 4",S=>S.phaseDone[3],{st:"body",a:"#f0c060",sparkle:1}],
   // pés
   ["pes","descalca","Descalça","Inicial",()=>true,{}],
   ["pes","meia","Meia antiderrapante","Primeiro check-in",N(1),{foot:"#d8d8e0",w:7}],
   ["pes","sapatilha","Sapatilha de dança","Primeira aula de dança",K("d",1),{foot:"#f2b8c6",w:7}],
-  ["pes","tenis","Tênis branquinho","5 aulas de funk",T("funk",5),{foot:"#fafafa",w:10,sole:"#ddd"}],
+  ["pes","tenis","Tênis branquinho","Primeira aula de funk",T("funk",1),{foot:"#fafafa",w:10,sole:"#ddd"}],
   ["pes","vermelho","Salto Pin Up vermelho","Primeira aula com salto",T("on-heels",1),{foot:"#c8102e",heel:14}],
-  ["pes","stiletto","Stiletto preto","5 aulas de stiletto",T("stiletto",5),{foot:"#151515",heel:16}],
-  ["pes","transp","Salto transparente 8\"","10 aulas com salto",T("on-heels",10),{foot:"rgba(220,240,255,.85)",heel:18,plat:6}],
-  ["pes","glitter","Salto de glitter","30 aulas com salto",T("on-heels",30),{foot:"#d36bff",heel:18,plat:6,sparkle:1}],
-  ["pes","bota","Bota plataforma","50 aulas com salto",T("on-heels",50),{foot:"#2b2430",heel:18,plat:7,boot:1}],
+  ["pes","stiletto","Stiletto preto","Primeira aula de stiletto",T("stiletto",1),{foot:"#151515",heel:16}],
+  ["pes","transp","Salto transparente 8\"","5 aulas com salto",T("on-heels",5),{foot:"rgba(220,240,255,.85)",heel:18,plat:6}],
+  ["pes","glitter","Salto de glitter","15 aulas com salto",T("on-heels",15),{foot:"#d36bff",heel:18,plat:6,sparkle:1}],
+  ["pes","bota","Bota plataforma","30 aulas com salto",T("on-heels",30),{foot:"#2b2430",heel:18,plat:7,boot:1}],
   ["pes","dourado","Salto dourado","Todas as aulas com salto",S=>S.perc("on-heels"),{foot:"#f0c060",heel:18,plat:6,sparkle:1}],
   // pernas
-  ["pernas","joelheira","Joelheira","10 aulas de floorwork",T("floorwork",10),{knee:"#2b2430"}],
-  ["pernas","polaina","Polaina rosa","10 aulas de flex",T("flex",10),{warm:"#ff9fc4"}],
-  ["pernas","caneleira","Caneleira esportiva","15 condicionamentos",T("cond",15),{warm:"#3a7bd5"}],
-  ["pernas","meiacalca","Meia-calça de brilho","5 aulas de chair dance",T("chair",5),{tights:"rgba(255,170,220,.55)"}],
-  ["pernas","liga","Liga de renda","5 aulas Exotic",T("exotic",5),{garter:"#111"}],
-  ["pernas","arrastao","Meia arrastão","25 aulas de pole",K("p",25),{net:1}],
-  ["pernas","78","Meia 7/8 preta","10 aulas de stiletto ou jazz funk",S=>(S.tags.stiletto||0)+(S.tags["jazz-funk"]||0)>=10,{thigh:"#1a1a1a"}],
+  ["pernas","joelheira","Joelheira","3 aulas de floorwork",T("floorwork",3),{knee:"#2b2430"}],
+  ["pernas","polaina","Polaina rosa","8 aulas de flex",T("flex",8),{warm:"#ff9fc4"}],
+  ["pernas","caneleira","Caneleira esportiva","6 condicionamentos",T("cond",6),{warm:"#3a7bd5"}],
+  ["pernas","meiacalca","Meia-calça de brilho","2 aulas de chair dance",T("chair",2),{tights:"rgba(255,170,220,.55)"}],
+  ["pernas","liga","Liga de renda","1 aula Exotic ou 10 Cremosas",S=>(S.tags.exotic||0)>=1||(S.tags.cremosa||0)>=10,{garter:"#111"}],
+  ["pernas","arrastao","Meia arrastão","20 aulas de pole",K("p",20),{net:1}],
+  ["pernas","78","Meia 7/8 preta","2 aulas de stiletto ou jazz funk",S=>(S.tags.stiletto||0)+(S.tags["jazz-funk"]||0)>=2,{thigh:"#1a1a1a"}],
   // cabeça
   ["cabeca","laco","Laço vermelho","Chegue ao nível 2",L(2),{bow:"#d6202f"}],
   ["cabeca","estrela","Presilha de estrela","Complete uma semana da agenda",S=>S.weeksDone>=1,{star:"#f0c060"}],
-  ["cabeca","faixa","Faixa de cabelo","5 condicionamentos",T("cond",5),{band:"#3a7bd5"}],
-  ["cabeca","flor","Flor no cabelo","5 aulas de yoga",T("yoga",5),{flower:"#ff7aa2"}],
-  ["cabeca","gatinha","Orelhinhas de gatinha","5 aulas de chair dance",T("chair",5),{ears:"#2b2430"}],
-  ["cabeca","fone","Headphone","10 aulas de dança",K("d",10),{phones:"#ff3db8"}],
-  ["cabeca","chifre","Chifrinhos","5 aulas Piranha Sofrida",T("piranha-sofrida",5),{horns:"#d6202f"}],
+  ["cabeca","faixa","Faixa de cabelo","2 condicionamentos",T("cond",2),{band:"#3a7bd5"}],
+  ["cabeca","flor","Flor no cabelo","2 aulas de yoga",T("yoga",2),{flower:"#ff7aa2"}],
+  ["cabeca","gatinha","Orelhinhas de gatinha","Primeira aula de chair dance",T("chair",1),{ears:"#2b2430"}],
+  ["cabeca","fone","Headphone","5 aulas de dança",K("d",5),{phones:"#ff3db8"}],
+  ["cabeca","chifre","Chifrinhos","Primeira aula Piranha Sofrida",T("piranha-sofrida",1),{horns:"#d6202f"}],
   ["cabeca","tiara","Tiara de strass","Chegue ao nível 10",L(10),{tiara:"#cfe8ff"}],
   ["cabeca","coroa","Coroa da fase","Termine uma fase",S=>S.phaseDone.some(Boolean),{crown:"#f0c060"}],
   ["cabeca","diamante","Coroa de diamante","Termine as 4 fases",S=>S.phaseDone.every(Boolean),{crown:"#9fe3ff",gem:1}],
   // mãos
-  ["maos","grip","Grip mágico","Complete Primeiras Inversões",S=>S.perc("primeiras-inversoes"),{glow:"#ffe27a"}],
-  ["maos","luvas","Luvas de pole","30 aulas de pole",K("p",30),{glove:"#2b2430"}],
-  ["maos","munhequeira","Munhequeira","15 condicionamentos",T("cond",15),{wrist:"#3a7bd5"}],
-  ["maos","neon","Pulseiras neon","20 aulas de dança",K("d",20),{bangles:"#c6ff3d"}],
+  ["maos","grip","Grip mágico","Faça a aula PI3 – Primeira Inversão",S=>(S.tags.pi3||0)>=1,{glow:"#ffe27a"}],
+  ["maos","luvas","Luvas de pole","25 aulas de pole",K("p",25),{glove:"#2b2430"}],
+  ["maos","munhequeira","Munhequeira","8 condicionamentos",T("cond",8),{wrist:"#3a7bd5"}],
+  ["maos","neon","Pulseiras neon","12 aulas de dança",K("d",12),{bangles:"#c6ff3d"}],
   ["maos","renda","Luvas de renda","10 aulas Exotic ou Cremosa",S=>(S.tags.exotic||0)+(S.tags.cremosa||0)>=10,{glove:"#111",lace:1}],
-  ["maos","anel","Anel brilhante","Cumpra 5 missões",S=>S.missions>=5,{ring:"#9fe3ff"}],
+  ["maos","anel","Anel brilhante","Cumpra 3 missões",S=>S.missions>=3,{ring:"#9fe3ff"}],
   // pescoço
-  ["pescoco","choker","Choker","15 aulas de pole",K("p",15),{choker:"#111"}],
-  ["pescoco","lenco","Lencinho","3 aulas de contemporânea",T("contemporanea",3),{scarf:"#c9b8ea"}],
-  ["pescoco","coracao","Pingente de coração","20 avaliações no diário",S=>S.ratings>=20,{heart:"#ff4d7d"}],
+  ["pescoco","choker","Choker","10 aulas de pole",K("p",10),{choker:"#111"}],
+  ["pescoco","lenco","Lencinho","10 aulas de yoga",T("yoga",10),{scarf:"#c9b8ea"}],
+  ["pescoco","coracao","Pingente de coração","10 avaliações no diário",S=>S.ratings>=10,{heart:"#ff4d7d"}],
   ["pescoco","perolas","Colar de pérolas","Chegue ao nível 20",L(20),{pearls:1}],
-  ["pescoco","medalha","Medalha de ouro","100 horas de treino",S=>S.hours>=100,{medal:"#f0c060"}],
+  ["pescoco","medalha","Medalha de ouro","50 horas de treino",S=>S.hours>=50,{medal:"#f0c060"}],
   // aura
-  ["aura","brilho","Brilhinhos","2 semanas ativas seguidas",S=>S.maxStreak>=2,{fx:"✨"}],
-  ["aura","coracoes","Corações","10 aulas avaliadas com 5 estrelas",S=>S.fives>=10,{fx:"💖"}],
-  ["aura","fogo","Fogo","4 semanas ativas seguidas",S=>S.maxStreak>=4,{fx:"🔥"}],
-  ["aura","petalas","Pétalas","30 aulas de yoga",T("yoga",30),{fx:"🌸"}],
-  ["aura","estrelas","Estrelas","Cumpra 10 missões",S=>S.missions>=10,{fx:"⭐"}],
-  ["aura","raios","Raios","10 aulas avançadas",S=>S.lv[4]>=10,{fx:"⚡"}],
+  ["aura","brilho","Brilhinhos","Uma semana ativa (3+ aulas)",S=>S.maxStreak>=1,{fx:"✨"}],
+  ["aura","coracoes","Corações","5 aulas avaliadas com 5 estrelas",S=>S.fives>=5,{fx:"💖"}],
+  ["aura","fogo","Fogo","3 semanas ativas seguidas",S=>S.maxStreak>=3,{fx:"🔥"}],
+  ["aura","petalas","Pétalas","15 aulas de yoga",T("yoga",15),{fx:"🌸"}],
+  ["aura","estrelas","Estrelas","Cumpra 6 missões",S=>S.missions>=6,{fx:"⭐"}],
+  ["aura","raios","Raios","10 aulas de handstand",T("handstand",10),{fx:"⚡"}],
   ["aura","arcoiris","Arco-íris","Uma aula de cada estilo de dança",S=>DANCE_STY.every(s=>S.tags[s]>0),{fx:"🌈"}],
   ["aura","dourada","Aura dourada","Chegue ao nível 50",L(50),{fx:"✨",gold:1}],
   // barra
   ["barra","cromada","Barra cromada","Inicial",()=>true,{c1:"#f4f6f8",c2:"#9aa3ad"}],
-  ["barra","rosa","Barra rosa","Complete Coreografias Icônicas",S=>S.perc("coreografias-iconicas"),{c1:"#ffd1e3",c2:"#e0628f"}],
-  ["barra","led","Barra giratória LED","10 aulas de giratória",T("giratoria",10),{c1:"#b8f3ff",c2:"#5a3dff",led:1}],
+  ["barra","rosa","Barra rosa","3 Coreografias Icônicas",T("coreografias-iconicas",3),{c1:"#ffd1e3",c2:"#e0628f"}],
+  ["barra","led","Barra giratória LED","3 aulas de giratória",T("giratoria",3),{c1:"#b8f3ff",c2:"#5a3dff",led:1}],
   ["barra","dourada","Barra dourada","Chegue ao nível 15",L(15),{c1:"#fff1c1",c2:"#c99a2e"}],
   ["barra","arcoiris","Barra arco-íris","Chegue ao nível 30",L(30),{rainbow:1}],
   ["barra","cristal","Barra de cristal","Chegue ao nível 45",L(45),{c1:"rgba(230,248,255,.9)",c2:"rgba(140,200,255,.6)",sparkle:1}],
@@ -360,8 +380,8 @@ const ITEMS = [
   ["cenario","estudio","Estúdio","Inicial",()=>true,{bg:"estudio"}],
   ["cenario","palco","Palco com holofote","Termine a Fase 1",S=>S.phaseDone[0],{bg:"palco"}],
   ["cenario","neon","Estúdio neon","Chegue ao nível 12",L(12),{bg:"neon"}],
-  ["cenario","clube","Clube","15 aulas Exotic ou com salto",S=>(S.tags.exotic||0)+(S.tags["on-heels"]||0)>=15,{bg:"clube"}],
-  ["cenario","sunset","Pôr do sol","15 aulas de yoga",T("yoga",15),{bg:"sunset"}],
+  ["cenario","clube","Clube","8 aulas Exotic ou com salto",S=>(S.tags.exotic||0)+(S.tags["on-heels"]||0)>=8,{bg:"clube"}],
+  ["cenario","sunset","Pôr do sol","8 aulas de yoga",T("yoga",8),{bg:"sunset"}],
   ["cenario","galaxia","Galáxia","Chegue ao nível 40",L(40),{bg:"galaxia"}],
   ["cenario","palacio","Palácio dourado","Termine a Fase 4",S=>S.phaseDone[3],{bg:"palacio"}],
 ].map(([slot,id,name,desc,test,art])=>({slot,id,name,desc,test,art}));
@@ -564,6 +584,69 @@ function myEquip(){
   return eq;
 }
 
+/* ================= novidades (desde a última visita) ================= */
+// Guardado à parte em "ppin_seen" (fora do backup): ann* = já anunciado, seen* = já visto na aba.
+let SEEN=null, newsPending=true;
+const NEW_MEDALS = new Set(["a5","a10","a25","dan1","yoga1","flex1","cond1","rap1","diario1","sem1","sem4","h3","s2","m3","a500","h500"]);
+const tg = (S,k) => S.tags[k]||0;
+// Regras antigas (antes de 07/12/2026), só pra saber o que ela já tinha na primeira vez que abrir esta versão.
+const OLD_MEDAL = {rap20:S=>S.type.r>=20, s12:S=>S.maxStreak>=12, s26:S=>S.maxStreak>=26, m10:S=>S.missions>=10, m25:S=>S.missions>=25, heels10:S=>tg(S,"on-heels")>=10, gira10:S=>tg(S,"giratoria")>=10, diario10:S=>S.ratings>=10};
+const OLD_ITEM = {
+  "roupa:vinho":S=>S.type.p>=10, "roupa:treino":S=>tg(S,"cond")>=10, "roupa:lilas":S=>tg(S,"flex")>=10, "roupa:yoga":S=>tg(S,"yoga")>=10, "roupa:neon":S=>S.type.p>=25,
+  "roupa:couro":S=>tg(S,"exotic")>=5, "roupa:cremoso":S=>S.type.p>=50, "roupa:seda":S=>tg(S,"contemporanea")>=3, "roupa:diaba":S=>tg(S,"piranha-sofrida")>=5, "roupa:glitter":S=>S.type.p>=100, "roupa:strass":S=>S.phaseDone[2],
+  "pes:tenis":S=>tg(S,"funk")>=5, "pes:stiletto":S=>tg(S,"stiletto")>=5, "pes:transp":S=>tg(S,"on-heels")>=10, "pes:glitter":S=>tg(S,"on-heels")>=30, "pes:bota":S=>tg(S,"on-heels")>=50,
+  "pernas:joelheira":S=>tg(S,"floorwork")>=10, "pernas:polaina":S=>tg(S,"flex")>=10, "pernas:caneleira":S=>tg(S,"cond")>=15, "pernas:meiacalca":S=>tg(S,"chair")>=5, "pernas:liga":S=>tg(S,"exotic")>=5, "pernas:arrastao":S=>S.type.p>=25, "pernas:78":S=>tg(S,"stiletto")+tg(S,"jazz-funk")>=10,
+  "cabeca:faixa":S=>tg(S,"cond")>=5, "cabeca:flor":S=>tg(S,"yoga")>=5, "cabeca:gatinha":S=>tg(S,"chair")>=5, "cabeca:fone":S=>S.type.d>=10, "cabeca:chifre":S=>tg(S,"piranha-sofrida")>=5,
+  "maos:grip":S=>S.perc("primeiras-inversoes"), "maos:luvas":S=>S.type.p>=30, "maos:munhequeira":S=>tg(S,"cond")>=15, "maos:neon":S=>S.type.d>=20, "maos:anel":S=>S.missions>=5,
+  "pescoco:choker":S=>S.type.p>=15, "pescoco:lenco":S=>tg(S,"contemporanea")>=3, "pescoco:coracao":S=>S.ratings>=20, "pescoco:medalha":S=>S.hours>=100,
+  "aura:brilho":S=>S.maxStreak>=2, "aura:coracoes":S=>S.fives>=10, "aura:fogo":S=>S.maxStreak>=4, "aura:petalas":S=>tg(S,"yoga")>=30, "aura:estrelas":S=>S.missions>=10, "aura:raios":S=>S.lv[4]>=10,
+  "barra:rosa":S=>S.perc("coreografias-iconicas"), "barra:led":S=>tg(S,"giratoria")>=10,
+  "cenario:clube":S=>tg(S,"exotic")+tg(S,"on-heels")>=15, "cenario:sunset":S=>tg(S,"yoga")>=15,
+};
+function legacyBaseline(){
+  const medals = MEDALS.filter(m=>!NEW_MEDALS.has(m.id) && (OLD_MEDAL[m.id]||m.test)(S));
+  const p = S.xpParts, xp = p.aulas+p.semanas+p.streak+p.missoes+medals.reduce((s,m)=>s+m.xp,0);
+  const oc = n => Math.round(CURVE_T*Math.pow((n-1)/59,1.25)); let lv=1; while(oc(lv+1)<=xp) lv++;
+  const items = ITEMS.filter(i=>(OLD_ITEM[i.slot+":"+i.id]||i.test)(S, lv)).map(i=>i.slot+":"+i.id);
+  const ms = medals.map(m=>m.id);
+  return {v:1, lvl:lv, annI:items, seenI:items, annM:ms, seenM:ms};
+}
+const saveSeen = () => lsSave("ppin_seen", SEEN);
+const isNewI = k => !!SEEN && !SEEN.seenI.includes(k);
+const isNewM = id => !!SEEN && !SEEN.seenM.includes(id);
+const newCount = t => !S||!SEEN ? 0 : t==="boneca" ? [...S.unlocked].filter(isNewI).length : [...S.medals].filter(isNewM).length;
+function newsCheck(){
+  if(!SEEN){ const s=lsLoad("ppin_seen",null); SEEN = (s && s.v===1) ? s : null; }
+  if(!SEEN){ SEEN = Object.keys(checks).length ? legacyBaseline() : {v:1, lvl:LVL, annI:[...S.unlocked], seenI:[...S.unlocked], annM:[...S.medals], seenM:[...S.medals]}; }
+  if(newsPending){
+    newsPending=false;
+    const ni=[...S.unlocked].filter(k=>!SEEN.annI.includes(k)).length, nm=[...S.medals].filter(k=>!SEEN.annM.includes(k)).length, from=SEEN.lvl||1;
+    if(LVL>from || ni || nm) showNews(from, ni, nm);
+  }
+  SEEN.lvl=LVL; SEEN.annI=[...S.unlocked]; SEEN.annM=[...S.medals]; saveSeen();
+}
+function commitSeen(){
+  if(!SEEN || !S) return;
+  if(tab==="boneca") SEEN.seenI=[...S.unlocked];
+  if(tab==="conquistas") SEEN.seenM=[...S.medals];
+  saveSeen();
+}
+function goTab(id){ commitSeen(); tab=id; try{localStorage.setItem("tab",id)}catch{} render(); window.scrollTo({top:0}); }
+function showNews(from, ni, nm){
+  const p=$("#newsPanel"), close=()=>{ p.hidden=true; p.replaceChildren(); };
+  const parts=[];
+  if(LVL>from) parts.push(`Nível ${from} → ${LVL}${titleFor(LVL)!==titleFor(from)?` (${titleFor(LVL)})`:""}`);
+  if(ni) parts.push(`${ni} ${ni===1?"item novo":"itens novos"}`);
+  if(nm) parts.push(`${nm} ${nm===1?"conquista nova":"conquistas novas"}`);
+  p.replaceChildren(el("b",{text:"✨ Novidades desde a última visita"}), el("span",{text:parts.join(" · ")}),
+    el("div",{class:"row2"},
+      ni?el("button",{class:"btn",type:"button",onclick:()=>{ close(); goTab("boneca"); }},"Ver bonequinha"):null,
+      nm?el("button",{class:ni?"btn line":"btn",type:"button",onclick:()=>{ close(); goTab("conquistas"); }},"Ver conquistas"):null,
+      el("button",{class:"btn ghost",type:"button",onclick:close},"Fechar")));
+  p.hidden=false;
+  setTimeout(confetti, 250);
+}
+
 /* ================= rendering ================= */
 let raf=0; function render(){ if(!raf) raf=setTimeout(()=>{ raf=0; draw(); }, 0); }
 function draw(){
@@ -575,6 +658,7 @@ function draw(){
     if(prevUnlocked){ ITEMS.forEach(i=>{ const k=i.slot+":"+i.id; if(S.unlocked.has(k) && !prevUnlocked.has(k)) toast(`Item novo: ${i.name}`, true); }); }
     if(prevMedals){ MEDALS.forEach(m=>{ if(S.medals.has(m.id) && !prevMedals.has(m.id)) toast(`${m.em} Conquista: ${m.name} (+${m.xp} XP)`, true); }); }
     prevLvl=LVL; prevUnlocked=new Set(S.unlocked); prevMedals=new Set(S.medals);
+    newsCheck();
   }
   const eq = myEquip(), pose = poseFor(LVL);
   $("#miniDoll").innerHTML = doll(eq, pose, {spin:spinNext, crop:true});
@@ -588,7 +672,8 @@ function draw(){
 }
 function navDraw(){
   const T=[["treino","Treino"],["boneca","Bonequinha"],["conquistas","Conquistas"],["missao","Missão"],["ranking","Progresso"],["diario","Diário"]];
-  $("#nav").replaceChildren(...T.map(([id,l])=>el("button",{type:"button","aria-pressed":String(tab===id),onclick:()=>{tab=id; try{localStorage.setItem("tab",id)}catch{} render(); window.scrollTo({top:0});}},l)));
+  const cnt = {boneca:newCount("boneca"), conquistas:newCount("conquistas")};
+  $("#nav").replaceChildren(...T.map(([id,l])=>{ const c=cnt[id]||0; return el("button",{type:"button","aria-pressed":String(tab===id),onclick:()=>goTab(id)}, l, c?el("span",{class:"cnt",text:String(c),"aria-label":`, ${c} novidade${c>1?"s":""}`}):null); }));
 }
 
 function nextPending(){
@@ -693,7 +778,7 @@ function viewBoneca(m){
     const chips = el("div",{class:"chips"});
     if(OPTIONAL.has(slot)) chips.append(el("button",{type:"button",class:"chip","aria-pressed":String(!eq[slot]),onclick:()=>equip(slot,null)},"Nenhum"));
     its.forEach(i=>{ const k=slot+":"+i.id, ok=S.unlocked.has(k);
-      chips.append(ok ? el("button",{type:"button",class:"chip","aria-pressed":String(eq[slot]===i.id),onclick:()=>equip(slot,i.id)}, i.name)
+      chips.append(ok ? el("button",{type:"button",class:"chip","aria-pressed":String(eq[slot]===i.id),onclick:()=>equip(slot,i.id)}, i.name, isNewI(k)?el("span",{class:"new",text:"novo"}):null)
                       : el("button",{type:"button",class:"chip locked","aria-label":`${i.name}, bloqueado: ${i.desc}`,onclick:()=>{hint.textContent=`🔒 ${i.name}: ${i.desc}`;}}, "🔒 "+i.name)); });
     side.append(el("div",{class:"slot"}, el("h4",{text:label}), chips));
   });
@@ -705,7 +790,7 @@ function viewConquistas(m){
   const xp = S.xpParts;
   m.replaceChildren(el("h2",{class:"sec",text:"Conquistas"}),
     el("p",{class:"lead",text:`${got} de ${MEDALS.length} conquistas. Seu XP vem de: aulas ${fmtN(xp.aulas)} · semanas completas ${fmtN(xp.semanas)} · sequência ${fmtN(xp.streak)} · missões ${fmtN(xp.missoes)} · conquistas ${fmtN(xp.medalhas)}.`}),
-    el("div",{class:"grid"}, ...MEDALS.map(x=>{ const on=S.medals.has(x.id); return el("div",{class:`card ${on?"on":"off"}`}, el("div",{class:"em",text:x.em}), el("div",{style:"min-width:0"}, el("b",{text:x.name}), el("small",{text:x.desc}), el("small",{text:`+${x.xp} XP${on?" · conquistada":""}`}))); })),
+    el("div",{class:"grid"}, ...MEDALS.map(x=>{ const on=S.medals.has(x.id); return el("div",{class:`card ${on?"on":"off"}`}, el("div",{class:"em",text:x.em}), el("div",{style:"min-width:0"}, el("b",{}, x.name, on&&isNewM(x.id)?el("span",{class:"new",text:"nova"}):null), el("small",{text:x.desc}), el("small",{text:`+${x.xp} XP${on?" · conquistada":""}`}))); })),
     el("h2",{class:"sec",text:"Como o XP funciona"}),
     el("p",{class:"lead",text:"Pole vale 100 XP, dança 80, flex, condicionamento ou yoga 50 e Rapidinha 20. A dificuldade multiplica: Bases ×1, Básico ×1,2, Multinível ×1,3, Intermediário ×1,5, Avançado ×2. Semana da agenda completa dá +150. Cada semana do calendário com 3 aulas ou mais conta pra sequência e dá +30 XP por semana seguida (até +150). Missões e conquistas também dão XP."}));
 }
@@ -747,7 +832,9 @@ function viewDiario(m){
 
 /* ================= writes ================= */
 function toggle(k, on, cb){
-  if(on){ checks[k]={at:new Date().toISOString()}; spinNext=true; openInfo.delete(k); closedInfo.delete(k); toast(`+${itemXP(BYKEY[k])} XP`); openDiary=k; }
+  if(on){ checks[k]={at:new Date().toISOString()}; spinNext=true; openInfo.delete(k); closedInfo.delete(k); openDiary=k;
+    const gx=itemXP(BYKEY[k]); compute(); const need=cum(LVL+1)-XP, pct=Math.round((XP-cum(LVL))/(cum(LVL+1)-cum(LVL))*100);
+    toast(`+${gx} XP · ${pct}% do nível ${LVL+1} (faltam ${fmtN(need)} XP)`); }
   else{ delete checks[k]; if(openDiary===k) openDiary=null; }
   persist(); render();
 }
@@ -826,7 +913,7 @@ function restorePanel(error, b){
     el("div",{class:"row2"},
       el("button",{class:"btn",type:"button",onclick:()=>{
         lsSave("ppin_undo", {checks, diary, eq:myEq, at:new Date().toISOString()});
-        checks=b.checks; diary=b.diary; myEq=b.eq; prevLvl=null; prevUnlocked=null; prevMedals=null;
+        checks=b.checks; diary=b.diary; myEq=b.eq; prevLvl=null; prevUnlocked=null; prevMedals=null; newsPending=true;
         persist(); render();
         p.replaceChildren(el("b",{text:"Backup restaurado"}), el("span",{text:`${nNew} check-in${nNew===1?"":"s"} carregado${nNew===1?"":"s"}.`}),
           el("div",{class:"row2"},
@@ -853,6 +940,7 @@ checks=lsLoad("ppin_checks"); diary=lsLoad("ppin_diary"); myEq=lsLoad("ppin_eq",
 (()=>{ const meta=lsLoad("ppin_meta",{}); if(meta.schema!==SAVE_SCHEMA) lsSave("ppin_meta", Object.assign({}, meta, {schema:SAVE_SCHEMA})); })();
 showLastBackup();
 $("#btnSave").onclick = saveBackup;
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") commitSeen(); });
 $("#btnRestore").onclick = ()=>{ const f=$("#restoreFile"); f.value=""; f.click(); };
 $("#restoreFile").onchange = ()=>{ const f=$("#restoreFile").files[0]; if(f) readBackup(f); };
 render();
